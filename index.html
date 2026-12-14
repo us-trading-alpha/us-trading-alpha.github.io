@@ -391,6 +391,11 @@
   .sr .cljump { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 10px; font-size: 13px; }
   .sr .cldec { display: grid; gap: 10px; margin: 18px 0; }
   .sr .cldec > .mh3 { margin: 0; }
+  .sr .blsum { margin: 0; line-height: 1.7; max-width: 80ch; }
+  .sr .bltab td.k { white-space: normal; min-width: 9em; }
+  .sr .bltab tr.cnt td:first-child { font-weight: 600; }
+  .sr .bltab tr.skip td { color: var(--color-fg-muted); }
+  .sr .bltab tr.cur td { background: color-mix(in srgb, var(--color-ok) 10%, transparent); }
   .sr .hlink:focus-visible { outline: 2px solid var(--nd-accent); outline-offset: 2px; }
   .sr .hsub { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: 400; }
   .sr .hm { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 40px; }
@@ -780,7 +785,7 @@
 
   <section id="chartlab" data-page="chart">
     <h2>チャート</h2>
-    <nav class="cljump" aria-label="このページの中の移動"><span class="muted">このページの中:</span><button type="button" class="link" data-jump="#cl-dec">決算・見通し</button><button type="button" class="link" data-jump="#cl-fund">企業・テーマ・財務</button><button type="button" class="link" data-jump="#cl-news">ニュース</button><button type="button" class="link" data-go="explore">← 階層ビューに戻る</button></nav>
+    <nav class="cljump" aria-label="このページの中の移動"><span class="muted">このページの中:</span><button type="button" class="link" data-jump="#cl-base">ベース</button><button type="button" class="link" data-jump="#cl-dec">決算・見通し</button><button type="button" class="link" data-jump="#cl-fund">企業・テーマ・財務</button><button type="button" class="link" data-jump="#cl-news">ニュース</button><button type="button" class="link" data-go="explore">← 階層ビューに戻る</button></nav>
     <div class="controls">
       <select class="dash-select" id="cl-t" aria-label="銘柄を選ぶ" data-draw="clsel" data-source="prices"></select>
       <div class="seg" id="cl-tf" role="group" aria-label="足の種類"><button type="button" data-v="d">日足</button><button type="button" data-v="w">週足</button><button type="button" data-v="m">月足</button></div>
@@ -809,6 +814,10 @@
     <div class="indlist" data-draw="clind" data-source="prices"></div>
     <div class="tvwrap" data-draw="tvchart" data-source="ohlc prices watchlist"></div>
     <div class="kv" data-draw="clstats" data-source="prices search sectors commodities stocks"></div>
+    <div class="cldec" id="cl-base"><h3 class="mh3">ベース(週足)</h3>
+      <div data-draw="clbase" data-source="search"></div>
+      <p class="muted">ベースは週足の終値で数えます(オニールのベースカウント)。ステージ2に入ったときの土台が第1ベース。そのあと高値から12%以上・5週以上かけた調整のあと、調整前の高値(Pivot)を週足終値で上回ったら1つ増えます。調整の安値が前のベースの安値を割ったら第1から数え直し。8%以上下げてもベースに届かなかった調整は「数えない」として並べています。第3ベース以降は、ステージ2後期の点数になります(数え方は「学ぶ」)。すべての銘柄で同じ数え方です。</p>
+    </div>
     <div class="cldec" id="cl-dec"><h3 class="mh3">決算・見通し</h3>
       <details class="rspick" id="rs-pick"><summary>先導株の決算一覧から選ぶ(<span data-draw="rscount" data-source="rsch watchlist">—</span> 社・RSの高い順)</summary>
         <div class="controls">
@@ -871,6 +880,7 @@
           <th class="num" data-field="rs_rating">RS</th>
           <th class="num" data-field="close">終値</th>
           <th class="num" data-field="from_high_pct">52週高値から</th>
+          <th class="num" data-field="base_n" title="いまのベースの番号。形成中は、高値からの調整の深さと週数">ベース</th>
           <th data-field="result">判定</th>
           <th data-field="step">落ちた所</th>
           <th data-field="reason">理由</th>
@@ -1303,7 +1313,7 @@
   const STG = {1: 'ステージ1(底固め)', 2: 'ステージ2(上昇)', 3: 'ステージ3(天井圏)', 4: 'ステージ4(下降)'};
   const SPH = {1: '前期', 2: '中期', 3: '後期'};
   // 検索用の一覧の1行から「ステージ2前期(上昇開始から16週・第2ベース形成中・…)」の形にする。前期・後期はステージ2・3だけ
-  const stgOf = (x) => (!x || !x.st ? '' : x.sp && SPH[x.sp] ? `ステージ${x.st}${SPH[x.sp]}(${x.sr || ''})` : STG[x.st]);
+  const stgOf = (x) => (!x || !x.st ? '' : x.sp && SPH[x.sp] ? `ステージ${x.st}${SPH[x.sp]}(${x.sr || ''})` : x.sr ? `ステージ${x.st}(${x.sr})` : STG[x.st]);
   const stageFor = (t, s) => {
     const x = t ? SXI().map.get(t) : null;
     if (x && x.st && (!s || s.startsWith('ステージ' + x.st))) return stgOf(x);
@@ -1315,13 +1325,80 @@
     }
     return '';
   };
+  // ベース:検索用の一覧の b = [ベース数, 形成中なら1, いまの調整の深さ%, その週数](ステージ2だけ)
+  const baseOf = (t) => {
+    const x = t ? SXI().map.get(t) : null;
+    const b = x ? asArr(x.b) : null;
+    if (!b || !b.length) return {base_n: null, base_txt: '', base_tip: ''};
+    const [n, fm, d, w] = b;
+    if (fm) return {base_n: n + 0.5, base_txt: `第${n + 1}形成中 −${Math.round(d)}%`, base_tip: `第${n}ベースのあと、高値から${d}%・${w}週の調整中(12%以上・5週以上なので第${n + 1}ベースとして形成中)`};
+    return {base_n: n, base_txt: `第${n}` + (d >= 5 ? ` −${Math.round(d)}%` : ''), base_tip: `第${n}ベースから上昇中` + (d > 0 ? `。いまは高値から${d}%・${w}週の押し(ベースは12%以上・5週以上で数える)` : '。高値圏')};
+  };
+  const parseObj = (v) => { if (v && typeof v === 'object') return v; if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } } return null; };
+  const blOf = (t) => {
+    const row = SXI().map.get(t);
+    if (!row) return {none: true};
+    const p = sxSrc(t);
+    if (!p || p.loading) return {loading: true};
+    const c = SX.px.get('px' + row.k);
+    const r = c && c.m.get(t);
+    return {bl: r ? parseObj(r.bl) : null, row};
+  };
+  dash.draw('clbase', (el) => {
+    el.replaceChildren();
+    const t = ST.t;
+    const p = (txt, cls) => { const e = document.createElement('p'); e.className = cls || 'blsum'; e.textContent = txt; el.append(e); return e; };
+    if (!t || t.startsWith('^')) { p('指数・ETFにはベースを出していません。個別株を選んでください。', 'muted'); return; }
+    if (dash.data('search').status !== 'ok') { p('読み込み中…', 'muted'); return; }
+    const g = blOf(t);
+    if (g.none) { p('この銘柄は検索の一覧(NYSE・Nasdaq・NYSE Americanの普通株)にないため、ベースを出せません。', 'muted'); return; }
+    if (g.loading) { p('読み込み中…', 'muted'); return; }
+    const x = g.row, bl = g.bl, st = x.st;
+    const n = (v) => (v == null ? '—' : fmt.num(v));
+    const wk = (s) => (s ? s.slice(0, 4) + '/' + +s.slice(5, 7) + '/' + +s.slice(8, 10) : '—');
+    const cur = bl && bl.cur, now = bl && bl.now;
+    let msg;
+    if (!st) msg = '上場から日が浅いなどでステージを判定できないため、ベースは数えていません。';
+    else if (st === 2 && bl && !bl.end) {
+      msg = `ステージ2の上昇は${wk(bl.start)}の週から。いまは第${bl.n}ベース`;
+      if (bl.forming && cur) msg = `ステージ2の上昇は${wk(bl.start)}の週から。第${bl.n}ベースのあと、いまは第${bl.n + 1}ベースを形成中です。調整前の高値(Pivot)${n(cur.pivot)}(${wk(cur.hi_w)}の週)から最大${cur.depth}%・${cur.weeks}週の調整で、いまは高値から−${cur.now}%。週足終値で${n(cur.pivot)}を上回ると第${bl.n + 1}ベースの完成です。`;
+      else if (cur && cur.depth > 0) msg += `から上昇中。いまは高値${n(cur.pivot)}(${wk(cur.hi_w)}の週)から最大${cur.depth}%・${cur.weeks}週の押しで、ベースの条件(12%以上・5週以上)にはまだ届いていません。`;
+      else msg += 'から上昇中で、週足終値は高値を更新しています。';
+    } else if (st === 3 && bl && !bl.end) {
+      msg = `ステージ3(天井圏)です。直近の上昇は${wk(bl.start)}の週からで、ベースは第${bl.n}まで数えました。` + (cur && cur.depth > 0 ? `高値${n(cur.pivot)}(${wk(cur.hi_w)}の週)からは最大${cur.depth}%・${cur.weeks}週の調整中。` : '');
+    } else if (st === 1) {
+      msg = 'ステージ1(底固め)' + (now ? `の${now.weeks}週目です。` + (now.weeks >= 2 ? `この間の週足終値は高値${n(now.hi)}・安値${n(now.lo)}(値幅${now.range}%)。` : '') : 'です。') + (bl && !bl.end ? '' : 'ここを上に抜けてステージ2に入ると、この底固めが第1ベースになります。');
+    } else if (st === 4) {
+      msg = 'ステージ4(下降)' + (now ? `の${now.weeks}週目` : '') + 'です。下降中はベースを数えません。';
+    } else msg = 'いまはステージ2の上昇の中にないため、ベースは数えていません。';
+    if (bl && !bl.end && (st === 1 || st === 4)) msg += ` 直近のステージ2の上昇(${wk(bl.start)}の週から、第${bl.n}ベースまで)は、8週以内にステージ2へ戻れば続きとして数えます。下の表はその上昇のベースです。`;
+    if (bl && bl.end) msg += ` 直近のステージ2の上昇(${wk(bl.start)}〜${wk(bl.end)}の週)では、第${bl.n}ベースまで数えました。下の表はその上昇のベースです。`;
+    p(msg);
+    const list = bl && asArr(bl.bases);
+    if (!list || !list.length) { if (st) p('10年分の週足に、ステージ2の上昇が見つかりませんでした。', 'muted'); return; }
+    const wrap = document.createElement('div'); wrap.className = 'tablewrap';
+    const tb = document.createElement('table'); tb.className = 'bltab';
+    const hd = document.createElement('tr');
+    for (const [h, num] of [['ベース', 0], ['調整前の高値(Pivot)', 1], ['高値の週', 0], ['安値', 1], ['安値の週', 0], ['深さ', 1], ['期間', 1], ['高値を更新した週', 0]]) { const th = document.createElement('th'); th.textContent = h; if (num) th.className = 'num'; hd.append(th); }
+    const th = document.createElement('thead'); th.append(hd); tb.append(th);
+    const body = document.createElement('tbody');
+    const row = (cls, cells) => { const tr = document.createElement('tr'); tr.className = cls; cells.forEach(([v, c, tip]) => { const td = document.createElement('td'); td.textContent = v; if (c) td.className = c; if (tip) td.title = tip; tr.append(td); }); body.append(tr); };
+    for (const e of list) {
+      if (e.kind === 'start') { row('cnt', [['第1(上昇開始時の土台)', 'k', 'ステージ1からステージ2に入ったときの土台'], ['—', 'num'], ['—'], [n(e.low), 'num'], [wk(e.lo_w)], ['—', 'num'], ['—', 'num'], [wk(e.out_w) + '(ステージ2入り)']]); continue; }
+      const lab = e.kind === 'base' ? `第${e.n}` : e.kind === 'reset' ? '第1(数え直し)' : e.kind === 'shallow' ? '数えない(浅い)' : '数えない(短い)';
+      const tip = e.kind === 'reset' ? '調整の安値が前のベースの安値を割ったので、第1から数え直し' : e.kind === 'shallow' ? '12%未満の調整なのでベースに数えない' : e.kind === 'short' ? '5週未満の調整なのでベースに数えない' : '';
+      row(e.n ? 'cnt' : 'skip', [[lab, 'k', tip], [n(e.pivot), 'num'], [wk(e.hi_w)], [n(e.low), 'num'], [wk(e.lo_w)], [`−${e.depth}%`, 'num'], [`${e.weeks}週`, 'num'], [wk(e.out_w)]]);
+    }
+    if (cur && cur.depth > 0 && !bl.end) row('cur', [[bl.forming ? `第${bl.n + 1}(形成中)` : 'いまの押し', 'k', bl.forming ? '12%以上・5週以上の調整中。Pivotを週足終値で上回ると完成' : 'まだベースの条件に届いていない調整'], [n(cur.pivot), 'num'], [wk(cur.hi_w)], [n(cur.low), 'num'], [wk(cur.lo_w)], [`−${cur.depth}%`, 'num'], [`${cur.weeks}週`, 'num'], ['まだ']]);
+    tb.append(body); wrap.append(tb); el.append(wrap);
+  });
   const withStage = (node, s) => { const t = stageTag(s); if (!t) return node; const w = document.createElement('span'); w.className = 'tkst'; w.append(node, t); return w; };
   dash.draw('wltable', (tb) => {
     const f = filtered();
     tb.replaceChildren();
     if (!f) return;
     const order = {'買い候補': 0, 'ステップ8': 1, 'ステップ7': 2, 'ステップ6': 3, 'ステップ5': 4, 'ステップ4': 5};
-    const rows = [...f].sort((a, b) => (order[a.result === '買い候補' ? '買い候補' : a.step] ?? 9) - (order[b.result === '買い候補' ? '買い候補' : b.step] ?? 9) || b.rs_rating - a.rs_rating);
+    const rows = [...f].map((r) => ({...r, ...baseOf(r.ticker)})).sort((a, b) => (order[a.result === '買い候補' ? '買い候補' : a.step] ?? 9) - (order[b.result === '買い候補' ? '買い候補' : b.step] ?? 9) || b.rs_rating - a.rs_rating);
     for (const r of sortBy('wltable', rows)) {
       const tr = document.createElement('tr');
       if (r.result === '買い候補') tr.className = 'buy';
@@ -1334,6 +1411,7 @@
       cell(String(r.rs_rating), 'num');
       cell(r.close == null ? '—' : fmt.num(r.close), 'num');
       cell(fmt.pct(r.from_high_pct), 'num');
+      { const td = document.createElement('td'); td.className = 'num'; td.textContent = r.base_txt || '—'; if (r.base_tip) td.title = r.base_tip; tr.append(td); }
       cell(r.result === '買い候補' ? tag('買い候補', 'g') : r.result === '不合格' ? tag('不合格', 'r') : r.result ? tag(r.result, 'm') : '—');
       cell(r.step ? tag(r.step, r.step === 'ステップ7' || r.step === 'ステップ8' ? 'y' : 'm') : '—');
       cell(r.reason || '', 'reason');
@@ -1884,7 +1962,7 @@
     unmount: () => { if (tvRef.chart) { try { tvRef.chart.remove(); } catch (e) { /* なし */ } tvRef.chart = null; } },
   });
 
-  const clRedraw = () => ['clind', 'tvchart', 'clstats', 'rslist', 'cldec', 'clfund', 'clnews'].forEach((n) => dash.draw(n));
+  const clRedraw = () => ['clind', 'tvchart', 'clstats', 'clbase', 'rslist', 'cldec', 'clfund', 'clnews'].forEach((n) => dash.draw(n));
   dash.draw('clsel', (sel) => {
     const pd = P();
     sel.replaceChildren();
@@ -1950,7 +2028,7 @@
     if (vals.length < 2) return;
     const L = vals.length - 1, c = vals[L];
     const add = (k, v) => { const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; d.append(a, b); el.append(d); };
-    { const sv = stageFor(ST.t); const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = 'ステージ(週足)'; const b = document.createElement('span'); const tg = stageTag(sv); if (tg) b.append(tg); else b.textContent = '判定できません(上場から34週未満など)'; d.append(a, b); el.append(d); const why = (/[((](.*)[))]$/.exec(sv || '') || [])[1]; if (tg && why && /[前中後]期/.test(sv)) { const w = document.createElement('div'); w.style.gridColumn = '1 / -1'; const k = document.createElement('span'); k.textContent = '根拠'; const v = document.createElement('span'); v.textContent = why; v.style.textAlign = 'right'; w.append(k, v); el.append(w); } }
+    { const sv = stageFor(ST.t); const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = 'ステージ(週足)'; const b = document.createElement('span'); const tg = stageTag(sv); if (tg) b.append(tg); else b.textContent = '判定できません(上場から34週未満など)'; d.append(a, b); el.append(d); const why = (/[((](.*)[))]$/.exec(sv || '') || [])[1]; if (tg && why && !/^(底固め|上昇|天井圏|下降)$/.test(why)) { const w = document.createElement('div'); w.style.gridColumn = '1 / -1'; const k = document.createElement('span'); k.textContent = '根拠'; const v = document.createElement('span'); v.textContent = why; v.style.textAlign = 'right'; w.append(k, v); el.append(w); } }
     add('終値', fmt.num(c));
     if (vals.length < 253) add('データの期間', `${vals.length}営業日分(上場から日が浅いため、出せない指標は「—」)`);
     for (const [n, l] of [[5, '1週'], [21, '1か月'], [63, '3か月'], [126, '6か月'], [252, '1年']]) add(`${l}リターン`, fmt.pct(retAt(vals, L, n)));
