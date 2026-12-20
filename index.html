@@ -754,7 +754,7 @@
     <h2>セクターのRSスコア</h2>
     <div class="legend"><span><i data-draw="lg1"></i>先導セクター</span><span><i style="background: var(--cds-chart-muted)"></i>その他</span></div>
     <div class="chart" data-draw="sectorchart" data-source="sectors"></div>
-    <p class="muted">RSスコアは直近1年の値上がりを、直近3か月に2倍の重みをつけて合計したものです。右端はステップ2(30週MAの上・MA上向き・対S&amp;P500で上向き)の結果です。</p>
+    <p class="muted">RSスコアは直近1年の値上がりを、直近3か月に2倍の重みをつけて合計したものです。右端はステップ2(30週MAの上・MA上向き・対S&amp;P500のRS線が13週前より上)の結果です。</p>
   </section>
 
 
@@ -1269,7 +1269,7 @@
       .on('pointermove', (ev, r) => {
         const [px, py] = d3.pointer(ev, el);
         tip.show([line(r.sector, r.etf), line('RSスコア', d3.format('.3f')(r.rs_score)), line('30週MAの上', r.above_ma ? 'はい' : 'いいえ'),
-          line('MAの傾き', fmt.pct(r.ma_slope_pct)), line('RSラインの傾き', fmt.pct(r.rs_slope_pct)), line('ステップ2', r.step2)], px, py);
+          line('MAの傾き', fmt.pct(r.ma_slope_pct)), line('RSラインの傾き(13週)', fmt.pct(r.rs_slope_pct)), line('ステップ2', r.step2)], px, py);
       })
       .on('pointerleave', () => tip.hide());
     svg.append('g').selectAll('text').data(rows).join('text')
@@ -1469,10 +1469,10 @@
           const ng = [];
           if (x.above_ma === false) ng.push('30週線の下');
           if (x.ma_slope_pct != null && x.ma_slope_pct <= 0) ng.push(`30週線が下向き(${fmt.pct(x.ma_slope_pct)})`);
-          if (x.rs_slope_pct != null && x.rs_slope_pct <= 0) ng.push(`RS線が4週前より下(${fmt.pct(x.rs_slope_pct)})`);
+          if (x.rs_slope_pct != null && x.rs_slope_pct <= 0) ng.push(`RS線が13週前より下(${fmt.pct(x.rs_slope_pct)})`);
           return `${x.sector}(${x.rank}位):${ng.join('、') || '合格'}`;
         });
-        td.textContent = '今日は先導株がありません。先導株は先導セクター(RSスコア上位3つのうち、30週線の上・30週線が上向き・RS線が4週前より上をすべて満たすセクター)の銘柄だけから選ぶため、先導セクターがない日は0銘柄になります。'
+        td.textContent = '今日は先導株がありません。先導株は先導セクター(RSスコア上位3つのうち、30週線の上・30週線が上向き・RS線が13週前より上をすべて満たすセクター)の銘柄だけから選ぶため、先導セクターがない日は0銘柄になります。'
           + (why.length ? ' 上位3セクターの結果は ' + why.join(' / ') + ' です。' : '');
       }
       tr.append(td); tb.append(tr);
