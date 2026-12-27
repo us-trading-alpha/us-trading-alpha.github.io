@@ -204,7 +204,7 @@
 
 })();
 
-// ---- 相場全体のタイル表示(ホーム「今日の相場」「今日のスクリーニング」、市場ページ、マーケットサマリーの予定表)。2026-12-13 追加 ----
+// ---- 相場全体のタイル表示(ホーム「今日の相場」、市場ページ、マーケットサマリーの予定表)。2026-12-13 追加 ----
 (() => {
   const css = document.createElement('style');
   css.textContent = `
@@ -445,36 +445,6 @@
     }
     box.append(el_('p', 'cap', `S&P500の銘柄をセクターごとに並べたものです。面積はS&P500の中の比率(時価総額の大きさ)、色は${lab[per]}の騰落率で、緑が上げ・赤が下げ、±${cap}%で一番濃くなります。${zoom ? '下の一覧には小さい銘柄も含めて全銘柄が並びます。押すと銘柄分析が開きます。' : narrow ? 'タイルやセクター名を押すと、そのセクターだけを大きく表示します(全銘柄の一覧つき)。' : 'セクター名を押すと、そのセクターだけを大きく表示します(全銘柄の一覧つき)。タイルにマウスを乗せると社名と数字、押すと銘柄分析が開きます。'}銘柄と比率はSPY、セクターはセクターETF(XLKなど)の保有銘柄一覧(${md(j.holdings_asof)}時点)。`));
     el.append(box);
-  });
-
-  // ---- ホーム:今日のスクリーニング ----
-  const ICO = {
-    minervini: ['#2563eb', '<path d="M3 12h4l3-8 4 16 3-8h4"/>'],
-    oneil: ['#d97706', '<path d="M6 20V10M12 20V4M18 20v-7"/>'],
-    weinstein: ['#059669', '<path d="M3 18c4 0 4-6 8-6s4-8 10-8"/>'],
-    growth: ['#0891b2', '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'],
-  };
-  dash.draw('hscr', (el) => {
-    el.replaceChildren();
-    const r = S(); const sc = r && r.screens; if (!sc) { el.textContent = r ? 'スクリーニングの結果はまだありません。' : '読み込み中…'; return; }
-    const rows = asArr(sc.rows) || [], cnt = sc.counts || {}, M = sc.methods || {};
-    const list = [['minervini', M.minervini?.name || 'ミネルヴィニ', M.minervini?.title || '', 'methods'], ['oneil', M.oneil?.name || 'オニール', M.oneil?.title || '', 'methods'], ['weinstein', M.weinstein?.name || 'ワインスタイン', M.weinstein?.title || '', 'methods'], ['growth', M.growth?.name || '成長トレンド', M.growth?.title || '', 'methods']];
-    const g = el_('div', 'scr');
-    list.forEach(([key, name, sub, page]) => {
-      const c = el_('div', 'sc');
-      const h = el_('div', 'sch'); const ic = el_('span', 'ico'); const [col, path] = ICO[key];
-      ic.style.background = `color-mix(in srgb, ${col} 12%, var(--color-panel))`; ic.style.color = col;
-      ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-      const t = el_('b', null, name); if (sub) t.append(el_('small', null, sub)); h.append(ic, t); c.append(h);
-      const n = el_('div', 'cnt'); n.append('今日', el_('b', null, String(cnt[key] ?? '—')), '銘柄'); c.append(n);
-      const top = rows.filter((x) => (x.in || []).includes(key)).sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).slice(0, 3);
-      const ch = el_('div', 'tkchips');
-      top.forEach((x) => { const b = el_('button'); b.type = 'button'; b.title = `${x.n || ''} を銘柄分析で開く`; b.append(el_('b', null, x.t), `RS ${x.rs ?? '—'}`); b.addEventListener('click', () => openChart(x.t)); ch.append(b); });
-      c.append(ch);
-      const lk = el_('button', 'hlink', '手法別スクリーニングで一覧を開く →'); lk.type = 'button'; lk.addEventListener('click', () => go(page)); c.append(lk);
-      g.append(c);
-    });
-    el.append(g, el_('p', 'cap', `${md(sc.asof)} の終値で判定。チップはRSレーティングの高い3銘柄で、押すと銘柄分析が開きます。`));
   });
 
   // ---- 市場:主要指数のタイル ----
