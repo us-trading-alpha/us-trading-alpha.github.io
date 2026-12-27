@@ -51,7 +51,7 @@
 <script src="d3.min.js"></script>
 <script>
 (function () {
-  const MAP = {"summary": "dashboard_data.json", "market": "dashboard_data.json", "sectors": "dashboard_data.json", "watchlist": "dashboard_data.json", "indices": "dashboard_data.json", "profiles": "dashboard_data.json", "prices": "dashboard_data.json", "commodities": "dashboard_data.json", "stocks": "dashboard_data.json", "ohlc": "dashboard_ohlc.json", "macro": "macro_data.json", "msum": "market_summary.json", "rsch": "research.json", "pa": "price_action.json", "fg": "fear_greed.json", "flows": "flows.json", "search": "search_index.json", "px0": "search_px_0.json", "mo0": "search_mo_0.json", "nw0": "news_0.json", "fd0": "fund_0.json", "px1": "search_px_1.json", "mo1": "search_mo_1.json", "nw1": "news_1.json", "fd1": "fund_1.json", "px2": "search_px_2.json", "mo2": "search_mo_2.json", "nw2": "news_2.json", "fd2": "fund_2.json", "px3": "search_px_3.json", "mo3": "search_mo_3.json", "nw3": "news_3.json", "fd3": "fund_3.json", "px4": "search_px_4.json", "mo4": "search_mo_4.json", "nw4": "news_4.json", "fd4": "fund_4.json", "px5": "search_px_5.json", "mo5": "search_mo_5.json", "nw5": "news_5.json", "fd5": "fund_5.json", "px6": "search_px_6.json", "mo6": "search_mo_6.json", "nw6": "news_6.json", "fd6": "fund_6.json", "px7": "search_px_7.json", "mo7": "search_mo_7.json", "nw7": "news_7.json", "fd7": "fund_7.json", "px8": "search_px_8.json", "mo8": "search_mo_8.json", "nw8": "news_8.json", "fd8": "fund_8.json", "px9": "search_px_9.json", "mo9": "search_mo_9.json", "nw9": "news_9.json", "fd9": "fund_9.json"}, VER = "2026-12-24";
+  const MAP = {"summary": "dashboard_data.json", "market": "dashboard_data.json", "sectors": "dashboard_data.json", "watchlist": "dashboard_data.json", "indices": "dashboard_data.json", "profiles": "dashboard_data.json", "prices": "dashboard_data.json", "commodities": "dashboard_data.json", "stocks": "dashboard_data.json", "ohlc": "dashboard_ohlc.json", "macro": "macro_data.json", "msum": "market_summary.json", "rsch": "research.json", "pa": "price_action.json", "fg": "fear_greed.json", "flows": "flows.json", "search": "search_index.json", "heat": "heatmap.json", "px0": "search_px_0.json", "mo0": "search_mo_0.json", "nw0": "news_0.json", "fd0": "fund_0.json", "px1": "search_px_1.json", "mo1": "search_mo_1.json", "nw1": "news_1.json", "fd1": "fund_1.json", "px2": "search_px_2.json", "mo2": "search_mo_2.json", "nw2": "news_2.json", "fd2": "fund_2.json", "px3": "search_px_3.json", "mo3": "search_mo_3.json", "nw3": "news_3.json", "fd3": "fund_3.json", "px4": "search_px_4.json", "mo4": "search_mo_4.json", "nw4": "news_4.json", "fd4": "fund_4.json", "px5": "search_px_5.json", "mo5": "search_mo_5.json", "nw5": "news_5.json", "fd5": "fund_5.json", "px6": "search_px_6.json", "mo6": "search_mo_6.json", "nw6": "news_6.json", "fd6": "fund_6.json", "px7": "search_px_7.json", "mo7": "search_mo_7.json", "nw7": "news_7.json", "fd7": "fund_7.json", "px8": "search_px_8.json", "mo8": "search_mo_8.json", "nw8": "news_8.json", "fd8": "fund_8.json", "px9": "search_px_9.json", "mo9": "search_mo_9.json", "nw9": "news_9.json", "fd9": "fund_9.json"}, VER = "2026-12-24";
   const L = {}, C = {}, D = {}, ON = [], RAW = {}, OUT = {}, CC = {};
   let ready = false, pend = false;
   const visible = (el) => !el.closest('[data-page][hidden]');
@@ -629,6 +629,7 @@
     <div class="hph"><h2>今日の相場 <span class="hsub" data-draw="hdaysub" data-source="summary"></span></h2><span class="hlinks"><button type="button" class="hlink" data-go="msum">マーケットサマリー(何が動かしたか)→</button><button type="button" class="hlink" data-go="market">市場の詳しい数字 →</button></span></div>
     <div data-draw="mshome" data-source="msum"></div>
     <div data-draw="hday" data-source="summary indices sectors"></div>
+    <div data-draw="hmap" data-source="heat"></div>
   </section>
 
   <section class="hpanel" data-page="home" id="hscr" aria-label="今日のスクリーニング">
@@ -1016,6 +1017,10 @@
   dash.loader('pa', {
     description: '値動きと出来高のファイル。全体(基準日・シグナルの定義・銘柄ごとの判定)を1行として読む',
     fn: ({answer}) => ({data: answer ? [answer] : [], meta: []}),
+  });
+  dash.loader('heat', {
+    description: 'ホームの銘柄ヒートマップのファイル。全体(基準日・SPYの保有銘柄の基準日・銘柄ごとのティッカー・社名・セクター・SPYの中の比率・1日/1週/1か月の騰落率)を1行として読む',
+    fn: ({answer}) => ({data: answer && answer.rows ? [answer] : [], meta: (answer && answer.meta) || []}),
   });
   dash.loader('ohlc', {
     description: 'ファイルの rows(銘柄ごとの始値・高値・安値・終値・出来高の並び)を行として読む。日付は summary の price_dates と同じ並び',
@@ -1869,7 +1874,7 @@
       sel.append(g);
     }
     if (!pd.rows.some((r) => r.t === ST.t)) {
-      if (sxKnown(ST.t)) { const g = document.createElement('optgroup'); g.label = '検索した銘柄'; const xr = SXI().map.get(ST.t); g.append(new Option(`${ST.t} ${xr.n || ''}`, ST.t)); sel.prepend(g); } else ST.t = '^GSPC';
+      if (sxKnown(ST.t)) { const g = document.createElement('optgroup'); g.label = '検索した銘柄'; const xr = SXI().map.get(ST.t); g.append(new Option(`${ST.t} ${xr.n || ''}`, ST.t)); sel.prepend(g); } else if (dash.data('search').status !== 'loading') ST.t = '^GSPC';  // 検索データの読み込み中は、開こうとした銘柄のまま待つ(2026-12-27)
     }
     sel.value = ST.t;
   });
@@ -3084,7 +3089,7 @@
 <script>
 (function () {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  const VER = "2026-12-24", CORE = ["dashboard_data.json", "dashboard_ohlc.json", "fear_greed.json", "flows.json", "macro_data.json", "market_summary.json", "price_action.json", "research.json", "search_index.json"], ALL = ["fund_0.json", "fund_1.json", "fund_2.json", "fund_3.json", "fund_4.json", "fund_5.json", "fund_6.json", "fund_7.json", "fund_8.json", "fund_9.json", "news_0.json", "news_1.json", "news_2.json", "news_3.json", "news_4.json", "news_5.json", "news_6.json", "news_7.json", "news_8.json", "news_9.json", "search_mo_0.json", "search_mo_1.json", "search_mo_2.json", "search_mo_3.json", "search_mo_4.json", "search_mo_5.json", "search_mo_6.json", "search_mo_7.json", "search_mo_8.json", "search_mo_9.json", "search_px_0.json", "search_px_1.json", "search_px_2.json", "search_px_3.json", "search_px_4.json", "search_px_5.json", "search_px_6.json", "search_px_7.json", "search_px_8.json", "search_px_9.json"];
+  const VER = "2026-12-24", CORE = ["dashboard_data.json", "dashboard_ohlc.json", "fear_greed.json", "flows.json", "heatmap.json", "macro_data.json", "market_summary.json", "price_action.json", "research.json", "search_index.json"], ALL = ["fund_0.json", "fund_1.json", "fund_2.json", "fund_3.json", "fund_4.json", "fund_5.json", "fund_6.json", "fund_7.json", "fund_8.json", "fund_9.json", "news_0.json", "news_1.json", "news_2.json", "news_3.json", "news_4.json", "news_5.json", "news_6.json", "news_7.json", "news_8.json", "news_9.json", "search_mo_0.json", "search_mo_1.json", "search_mo_2.json", "search_mo_3.json", "search_mo_4.json", "search_mo_5.json", "search_mo_6.json", "search_mo_7.json", "search_mo_8.json", "search_mo_9.json", "search_px_0.json", "search_px_1.json", "search_px_2.json", "search_px_3.json", "search_px_4.json", "search_px_5.json", "search_px_6.json", "search_px_7.json", "search_px_8.json", "search_px_9.json"];
   navigator.serviceWorker.register('sw.js').catch(() => {});
   const st = document.createElement('style');
   st.textContent = '.sr .livechip.offchip{color:var(--color-fg-muted);background:var(--color-panel);border-color:var(--color-border-line)}.sr .livechip.offchip::before{background:var(--color-fg-muted)}.sr .offsave{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.sr .offsave button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:2px}';

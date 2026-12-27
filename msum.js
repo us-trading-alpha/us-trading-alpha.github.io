@@ -238,6 +238,15 @@
   .sr .heat button b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .sr .heat button.ix { background: var(--color-panel) !important; color: var(--color-fg); outline: 2px solid var(--color-fg); outline-offset: -2px; }
   .sr .heat button:focus-visible { outline: 2px solid var(--nd-accent, var(--dash-c0)); outline-offset: 2px; }
+  .sr .hmap .tm { position: relative; width: 100%; background: var(--color-panel); border-radius: 10px; overflow: hidden; }
+  .sr .hmap .tm > * { position: absolute; box-sizing: border-box; }
+  .sr .hmap .tm .sh { font-size: 11.5px; font-weight: 700; line-height: 16px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-fg); }
+  .sr .hmap .tm .sh span { font-weight: 500; color: var(--color-fg-muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .sr .hmap .tm button { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; color: #fff; display: grid; place-content: center; text-align: center; overflow: hidden; line-height: 1.1; }
+  .sr .hmap .tm button b { font-weight: 700; white-space: nowrap; }
+  .sr .hmap .tm button span { font-size: .78em; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: .92; }
+  .sr .hmap .tm button:hover { outline: 2px solid #fff; outline-offset: -2px; z-index: 1; }
+  .sr .hmap .tm button:focus-visible { outline: 2px solid var(--nd-accent, var(--dash-c0)); outline-offset: -2px; z-index: 1; }
   .sr .tgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 760px) { .sr .tgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .sr .tgrid .tt .v { font-size: 1.35rem; }
@@ -361,6 +370,55 @@
     box.append(heat, el_('p', 'cap', '上がった順。色が濃いほど動きが大きく、枠だけのタイルはS&P500です。値はセクターETF(XLKなど)の騰落率。押すとセクターのページへ。'));
     return box;
   }
+
+  // ---- ホーム:S&P500 銘柄ヒートマップ(2026-12-27 追加)。面積=SPYの中の比率、色=騰落率(セクタータイルと同じ色の式) ----
+  const HM_ = {per: 'd1'};
+  try { const v = localStorage.getItem('hmper'); if (['d1', 'w1', 'm1'].includes(v)) HM_.per = v; } catch (e) {}
+  dash.draw('hmap', (el) => {
+    const d = dash.data('heat'); const j = d.status === 'ok' ? d.data[0] : null;
+    if (!j) { el.replaceChildren(); el.hidden = d.status !== 'loading'; return; }
+    el.hidden = false;
+    const W = Math.round(el.clientWidth); if (!W) return;
+    const per = HM_.per, col = j.cols.indexOf(per), cap = {d1: 3, w1: 6, m1: 12}[per], lab = {d1: '1日', w1: '1週間', m1: '1か月'};
+    if (!el.__ro && window.ResizeObserver) { let lw = W; el.__ro = new ResizeObserver(() => { const w = Math.round(el.clientWidth); if (w && Math.abs(w - lw) > 8) { lw = w; dash.draw('hmap'); } }); el.__ro.observe(el); }
+    el.replaceChildren();
+    const box = el_('div', 'secmap hmap');
+    const hd = el_('div', 'hd'); hd.append(el_('h3', null, 'S&P500 の銘柄ヒートマップ'));
+    const seg = el_('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '期間');
+    Object.entries(lab).forEach(([v, t]) => { const b = el_('button', null, t); b.type = 'button'; b.setAttribute('aria-pressed', String(v === per)); b.addEventListener('click', () => { HM_.per = v; try { localStorage.setItem('hmper', v); } catch (e) {} dash.draw('hmap'); }); seg.append(b); });
+    hd.append(seg); box.append(hd);
+    const rows = j.rows.map((r) => ({t: r[0], n: r[1], sec: r[2], w: r[3], v: r[col], d1: r[4], w1: r[5], m1: r[6]}));
+    const has = rows.filter((x) => x.v != null), up = has.filter((x) => x.v > 0).length, dn = has.filter((x) => x.v < 0).length;
+    const sum = el_('div', 'sum');
+    const word = up > dn * 1.5 ? ['上げた銘柄が多い', 'up'] : dn > up * 1.5 ? ['下げた銘柄が多い', 'dn'] : ['上げ下げがまちまち', ''];
+    const wb = el_('b', word[1], word[0]); wb.style.color = word[1] === 'up' ? 'var(--color-ok)' : word[1] === 'dn' ? 'var(--color-bad)' : '';
+    sum.append(wb, `上げ ${up} ・ 下げ ${dn}(${rows.length}銘柄中、${per === 'd1' ? md(j.asof) + ' の1日' : per === 'w1' ? '直近5営業日' : '直近1か月'})`); box.append(sum);
+    const secs = d3.groups(rows, (x) => x.sec).map(([name, ch]) => ({name, children: ch}));
+    const root = d3.hierarchy({children: secs}).sum((x) => x.w || 0).sort((a, b) => b.value - a.value);
+    const H = Math.round(W < 600 ? W * 1.6 : Math.min(720, W * 0.58));
+    d3.treemap().size([W, H]).round(true).paddingOuter((n) => (n.depth === 1 ? 1 : 0)).paddingTop((n) => (n.depth === 1 ? 17 : 0)).paddingInner((n) => (n.depth === 0 ? 3 : 1))(root);
+    const tm = el_('div', 'tm'); tm.style.height = H + 'px';
+    const pos = (e, n) => { e.style.left = n.x0 + 'px'; e.style.top = n.y0 + 'px'; e.style.width = (n.x1 - n.x0) + 'px'; e.style.height = (n.y1 - n.y0) + 'px'; };
+    const color = (v) => (v == null ? '#1f2937' : `color-mix(in srgb, ${v >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'} ${Math.round(35 + Math.min(1, Math.abs(v) / cap) * 65)}%, #1f2937)`);
+    root.children.forEach((s) => {
+      const ch = s.children.filter((c) => c.data.v != null), wsum = d3.sum(ch, (c) => c.data.w), avg = wsum ? d3.sum(ch, (c) => c.data.w * c.data.v) / wsum : null;
+      const h = el_('div', 'sh', s.data.name); h.append(el_('span', null, pc(avg)));
+      h.title = `${s.data.name}:${s.children.length}銘柄、比率で加重した平均 ${pc(avg, 2)}`;
+      pos(h, {x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y0 + 17}); tm.append(h);
+      s.children.forEach((c) => {
+        const x = c.data, w = c.x1 - c.x0, hh = c.y1 - c.y0;
+        const b = el_('button'); pos(b, c); b.style.background = color(x.v);
+        b.title = `${x.t} ${x.n}(${x.sec})\n1日 ${pc(x.d1, 2)} ・ 1週 ${pc(x.w1)} ・ 1か月 ${pc(x.m1)}\nS&P500の中の比率 ${x.w.toFixed(2)}%`;
+        b.setAttribute('aria-label', `${x.t} ${pc(x.v)}`);
+        const fs = Math.max(9, Math.min(24, w / (x.t.length * 0.66 + 0.6), hh / 2.2));
+        if (w >= 20 && hh >= 13) { b.style.fontSize = fs + 'px'; b.append(el_('b', null, x.t)); if (hh >= fs * 2.4 && w >= 34) b.append(el_('span', null, pc(x.v))); }
+        b.addEventListener('click', () => openChart(x.t));
+        tm.append(b);
+      });
+    });
+    box.append(tm, el_('p', 'cap', `S&P500の銘柄をセクターごとに並べたものです。面積はS&P500の中の比率(時価総額の大きさ)、色は${lab[per]}の騰落率で、緑が上げ・赤が下げ、±${cap}%で一番濃くなります。タイルに指を置く(マウスを乗せる)と社名と数字、押すと銘柄分析が開きます。銘柄と比率はSPY、セクターはセクターETF(XLKなど)の保有銘柄一覧(${md(j.holdings_asof)}時点)。`));
+    el.append(box);
+  });
 
   // ---- ホーム:今日のスクリーニング ----
   const ICO = {
